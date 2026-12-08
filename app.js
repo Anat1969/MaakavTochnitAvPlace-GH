@@ -1,4 +1,4 @@
-import { PROJECT, PARTIES, RINGS, SRC, MILESTONES, EVENTS, GAPS, APIYUN, ALIGN, QUESTIONS, DECISIONS, PEOPLE, INVITED, TO_MEET, DOCS } from './data.js';
+import { PROJECT, PARTIES, RINGS, SRC, MILESTONES, EVENTS, GAPS, APIYUN, ALIGN, QUESTIONS, DECISIONS, PEOPLE, INVITED, TO_MEET, DOCS, MAP_SPACES, MAP_POINTS, MAP_PROPOSALS } from './data.js';
 
 /* ---------- ענן: Supabase, בלי התחברות ---------- */
 const SB = 'https://ktqmwpbzcnzkhjskqisy.supabase.co';
@@ -82,6 +82,7 @@ const ICON = {
   box: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg>',
   people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.7.2 4.6 1.9 5.3 5"/></svg>',
   doc: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>',
   home: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>',
 };
 
@@ -89,15 +90,17 @@ const ICON = {
 const PAGES = [
   { id: 'home', t: 'מבט על', i: 'home' },
   { id: 'gates', t: 'אבני דרך', i: 'gate' },
-  { id: 'meeting', t: 'מחר: כוכב צפון', i: 'star' },
+  { id: 'meeting', t: 'כוכב צפון', i: 'star' },
+  { id: 'map', t: 'על המפה', i: 'map' },
   { id: 'outputs', t: 'תוצרים', i: 'box' },
   { id: 'people', t: 'אנשים', i: 'people' },
   { id: 'docs', t: 'מסמכים', i: 'doc' },
 ];
+function meetLabel() { const n = days('2026-12-09'); return n === 1 ? 'מחר: כוכב צפון' : n === 0 ? 'היום: כוכב צפון' : 'כוכב צפון'; }
 function route() { const h = location.hash.replace(/^#\/?/, '').split('?')[0]; return h || 'cover'; }
 function nav() {
   const r = route();
-  document.getElementById('nav').innerHTML = PAGES.map(p => `<a href="#/${p.id}" ${r === p.id ? 'aria-current="page"' : ''}>${ICON[p.i]}<span>${p.t}</span></a>`).join('');
+  document.getElementById('nav').innerHTML = PAGES.map(p => `<a href="#/${p.id}" ${r === p.id ? 'aria-current="page"' : ''}>${ICON[p.i]}<span>${p.id === 'meeting' ? meetLabel() : p.t}</span></a>`).join('');
 }
 
 /* ---------- חישובים ---------- */
@@ -200,7 +203,7 @@ function pageGates() {
     <h1>ארבעה שערים. כל שער: <mark>מה נדרש, מה נמסר, מי מאשר.</mark></h1>
     <p class="lead">התכולה מנספח ד׳ ומהמכתב של עצבה (26.7). סטטוס שמשנים כאן נשמר בענן ומופיע אצל כולם.</p></header>
     <div class="gates">${MILESTONES.map(m => {
-      const st = gateState(m), notes = entries.filter(e => e.milestone === m.id && (e.kind === 'note' || e.kind === 'decision'));
+      const st = gateState(m), notes = entries.filter(e => e.milestone === m.id && (e.kind === 'note' || e.kind === 'decision') && !e.ref?.startsWith('map:'));
       return `<article class="gate ${open === m.id ? 'focus' : ''}" id="${m.id}">
         <header><span class="gnum">${m.n}</span><div><h2>${m.name}</h2><p>${esc(m.stateNote)}</p></div>
         <div class="gmeta"><b>${m.pct}%</b><span>${nis(PROJECT.total * m.pct / 100)}</span><span>יעד ${fmt(m.due)}</span>${pill(st)}</div></header>
@@ -243,6 +246,7 @@ function pageMeeting() {
     </div>
     <div class="card"><h3>5 עקרונות להמשך, לפי המסמך</h3><ol class="principles">${A.principles.map(p => `<li>${p}</li>`).join('')}</ol></div>
 
+    <p><a class="btn primary" href="#/map">ההצעות של עצבה על מפת העיר</a></p>
     <h2 class="sec"><span>2</span>תאום ציפיות: מה רצינו מול מה שהוצע</h2>
     <div class="card"><table class="align"><thead><tr><th>מה ענת וההסכם מצפים</th><th>מה המסמך מציע</th><th>מצב</th></tr></thead><tbody>
       ${ALIGN.map(a => `<tr><td><b>${esc(a.want)}</b></td><td>${esc(a.got)}</td><td>${pill(a.level)}</td></tr>`).join('')}</tbody></table>
@@ -301,12 +305,98 @@ function pageDocs() {
     <p class="hint">קישורי Gmail אינם מוצגים, כי הם נפתחים רק בתיבה של מי שקיבל את המייל.</p></section>`;
 }
 
+
+/* ---------- המפה: ההצעות של עצבה על העיר ---------- */
+const NOT_LOCATED = ['תל אשדוד', 'הפארק האקולוגי', 'המרכז לפיוט', 'שוק הים בחוף לידו', 'שוק הלילה (תובנה 07)'];
+const hav = (a, b) => { const R = 6371000, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r; return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2)); };
+const ptById = id => MAP_POINTS.find(p => p.id === id);
+let RINGLINES = null, LMAP = null, mapSel = null, mapView = null;
+const mapLayers = { rings: true, proposals: true, points: true };
+function nearRing(p) {
+  if (!RINGLINES) return null;
+  let best = null;
+  for (const [k, r] of Object.entries(RINGLINES)) { const d = Math.min(...r.line.map(q => hav([p.lat, p.lng], q))); if (!best || d < best.d) best = { k, d }; }
+  return best;
+}
+function mapStats() {
+  const pts = MAP_POINTS.filter(p => p.s !== 'gap');
+  const on = RINGLINES ? pts.filter(p => nearRing(p).d <= 250).length : null;
+  const f = MAP_PROPOSALS[0], straight = f.via.slice(1).reduce((s, id, i) => s + hav([ptById(f.via[i]).lat, ptById(f.via[i]).lng], [ptById(id).lat, ptById(id).lng]), 0);
+  return { pts: pts.length, on, straight, heart: RINGLINES?.heart.meters };
+}
+function pageMap() {
+  const st = mapStats();
+  const km = m => (m / 1000).toLocaleString('he-IL', { maximumFractionDigits: 1 });
+  const notes = entries.filter(e => e.ref?.startsWith('map:') && e.kind !== 'status');
+  return `<section class="page map-page"><header class="ph"><p class="kicker">על המפה · מסמך האפיון (3.12) מול שלוש הטבעות</p>
+    <h1>טבעת המייסדים היא ${km(st.straight)} ק"מ בקו ישר. <mark>ברחובות, טבעת הלב היא ${st.heart ? km(st.heart) : '5.3'} ק"מ.</mark></h1>
+    <p class="lead">עצבה כותבות "כ-3 ק"מ" בין ארבעת מרכזי הרובעים ${lvl('עובדה')} ${src('apiyun')}. המרחק בין המרכזים בקו אווירי ${lvl('חישוב')}. התוואי ברחובות לקוח מאפליקציית שלוש הטבעות ${lvl('חישוב')}. <b>שאלה למחר:</b> איזה מסלול הליכה עומד מאחורי ה-3 ק"מ?</p></header>
+    <div class="map-grid">
+      <div class="map-wrap"><div id="lmap" class="lmap" role="region" aria-label="מפת אשדוד עם ההצעות של עצבה"></div>
+        <div class="map-tog">${[['points', 'מה עצבה מיפו'], ['proposals', 'ההצעות של עצבה'], ['rings', 'שלוש הטבעות']].map(([k, t]) => `<label><input type="checkbox" data-layer="${k}" ${mapLayers[k] ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
+      <aside class="map-side">
+        <div class="card"><h3>במבט אחד</h3><div class="stats three">
+          <div><b>${st.pts}</b><span>מקומות שעצבה מיפו, על המפה</span></div>
+          <div><b>${st.on ?? '...'}</b><span>מהם עד 250 מ' מטבעת</span></div>
+          <div><b>0</b><span>מקומות בנמל</span></div></div>
+          <p class="hint">"עד 250 מ' מטבעת" ${lvl('חישוב')}: המרחק הקצר ביותר לתוואי הטבעות. מיקום שסומן "משוער" לקוח מאפליקציית הטבעות ולא נבדק בשטח.</p></div>
+        <div class="card" id="map-detail">${mapDetail(mapSel)}</div>
+        <div class="card"><h3>מקרא</h3><ul class="m-legend">${Object.entries(MAP_SPACES).map(([k, v]) => `<li><i style="background:${RINGS[v.ring].color}" class="${k === 'gap' ? 'gap' : ''}"></i>${v.t}</li>`).join('')}
+          <li><i class="line" style="border-color:${RINGS.heart.color}"></i>קו מלא: טבעת ברחובות</li><li><i class="line dash" style="border-color:#0E3A53"></i>קו מקווקו: הצעה של עצבה, סכמטי</li><li class="hint">בטבעת התנועה, הקטעים הישרים דרך החולות והנחל הם חיבור תכנוני, לא דרך ממופה.</li></ul>
+          <p class="hint">לא ממוקמים, כי אין להם מיקום במקורות שלנו: ${NOT_LOCATED.join(', ')}.</p></div>
+        ${notes.length ? `<div class="card"><h3>הערות על המפה</h3><ol class="notes">${notes.map(n => `<li><em style="color:${PARTIES[n.party]?.color || '#333'}">${esc(n.party || '')}${n.author ? ', ' + esc(n.author) : ''}</em> <b>${esc(ptById(n.ref.slice(4))?.n || '')}:</b> ${esc(n.title)} <time>${fmt(n.created_at)}</time></li>`).join('')}</ol></div>` : ''}
+      </aside></div></section>`;
+}
+function mapDetail(id) {
+  const p = id && ptById(id), pr = id && MAP_PROPOSALS.find(x => x.id === id);
+  if (pr) return `<p class="kicker" style="color:${RINGS[pr.ring].color}">הצעה של עצבה · תובנה ${pr.ins}</p><h3>${pr.t}</h3><p>${esc(pr.x)}</p>${pr.claim ? `<p><b>במסמך:</b> ${pr.claim}</p>` : ''}`;
+  if (!p) return `<h3>בחרו מקום על המפה</h3><p class="hint">לכל מקום: איזו קטגוריה, אילו תובנות נוגעות בו, והטבעת הקרובה. אפשר להוסיף הערה, והיא נשמרת בענן לכולם.</p>`;
+  const sp = MAP_SPACES[p.s], nr = nearRing(p), notes = entries.filter(e => e.ref === 'map:' + p.id);
+  const ins = p.ins.map(n => APIYUN.insights.find(i => i.n === n)).filter(Boolean);
+  return `<p class="kicker" style="color:${RINGS[sp.ring].color}">${sp.t} · מיקום ${p.pos}</p><h3>${esc(p.n)}</h3><p>${esc(p.x)}</p>
+    ${ins.length ? `<ul class="m-ins">${ins.map(i => `<li style="--c:${RINGS[i.ring].color}"><b>${i.n}</b> ${esc(i.t)}</li>`).join('')}</ul>` : ''}
+    ${nr ? `<p class="hint">הטבעת הקרובה: <b style="color:${RINGS[nr.k].color}">${RINGS[nr.k].name}</b>, ${Math.round(nr.d).toLocaleString('he-IL')} מ' ${lvl('חישוב')}</p>` : ''}
+    ${notes.length ? `<ol class="notes">${notes.map(n => `<li><em>${esc(n.party || '')}${n.author ? ', ' + esc(n.author) : ''}</em> ${esc(n.title)} <time>${fmt(n.created_at)}</time></li>`).join('')}</ol>` : ''}
+    <form class="note-f map-f" data-ref="map:${p.id}"><select name="party"><option>עירייה</option><option>עצבה</option></select><input name="title" required maxlength="200" placeholder="הערה על המקום"><button class="btn small primary">שמירה</button></form>`;
+}
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((ok, bad) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; js.onload = ok; js.onerror = bad; document.head.appendChild(js);
+  });
+}
+async function drawMap() {
+  const el = document.getElementById('lmap'); if (!el) return;
+  try { await loadLeaflet(); } catch { el.innerHTML = '<p class="hint" style="padding:20px">המפה לא נטענה. בדקו חיבור לרשת.</p>'; return; }
+  if (!RINGLINES) { try { RINGLINES = await (await fetch('rings.json')).json(); render(); return; } catch { RINGLINES = null; } }
+  const L = window.L;
+  LMAP = L.map(el, { zoomControl: true, attributionControl: true }).setView(mapView ? mapView[0] : [31.803, 34.648], mapView ? mapView[1] : 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(LMAP);
+  const groups = { rings: L.layerGroup(), proposals: L.layerGroup(), points: L.layerGroup() };
+  if (RINGLINES) Object.entries(RINGLINES).forEach(([k, r]) => L.polyline(r.line, { color: RINGS[k].color, weight: 5, opacity: .75 }).bindTooltip(`טבעת ${RINGS[k].name} · ${(r.meters / 1000).toFixed(1)} ק"מ ברחובות`, { sticky: true }).addTo(groups.rings));
+  MAP_PROPOSALS.forEach(pr => {
+    const ll = pr.via.map(id => [ptById(id).lat, ptById(id).lng]);
+    L.polyline(ll, { color: '#0E3A53', weight: 3, dashArray: '8 7', opacity: .9 }).bindTooltip(`הצעה של עצבה: ${pr.t}`, { sticky: true }).on('click', () => pickMap(pr.id)).addTo(groups.proposals);
+  });
+  MAP_POINTS.forEach(p => {
+    const c = RINGS[MAP_SPACES[p.s].ring].color, gap = p.s === 'gap';
+    L.circleMarker([p.lat, p.lng], { radius: gap ? 11 : 8, color: gap ? '#C0392B' : '#fff', weight: gap ? 3 : 2, dashArray: gap ? '4 3' : null, fillColor: gap ? '#fff' : c, fillOpacity: 1 })
+      .bindTooltip(p.n, { direction: 'top' }).on('click', () => pickMap(p.id)).addTo(groups.points);
+  });
+  Object.entries(groups).forEach(([k, g]) => { if (mapLayers[k]) g.addTo(LMAP); });
+  LMAP._groups = groups;
+}
+function pickMap(id) { mapSel = id; const d = document.getElementById('map-detail'); if (d) d.innerHTML = mapDetail(id); }
+
 /* ---------- רינדור ואירועים ---------- */
-const VIEWS = { cover: pageCover, home: pageHome, gates: pageGates, meeting: pageMeeting, outputs: pageOutputs, people: pagePeople, docs: pageDocs };
+const VIEWS = { cover: pageCover, home: pageHome, gates: pageGates, meeting: pageMeeting, map: pageMap, outputs: pageOutputs, people: pagePeople, docs: pageDocs };
 function render() {
   const r = route(); nav();
   document.body.dataset.page = r;
+  if (LMAP) { mapView = [LMAP.getCenter(), LMAP.getZoom()]; LMAP.remove(); LMAP = null; }
   document.getElementById('main').innerHTML = (VIEWS[r] || pageHome)();
+  if (r === 'map') drawMap();
   const f = location.hash.split('?')[1]; if (f && document.getElementById(f)) document.getElementById(f).scrollIntoView({ block: 'start' });
 }
 function askName() {
@@ -315,6 +405,8 @@ function askName() {
   return n;
 }
 document.addEventListener('change', e => {
+  const lay = e.target.closest('[data-layer]');
+  if (lay) { mapLayers[lay.dataset.layer] = lay.checked; const g = LMAP?._groups?.[lay.dataset.layer]; if (g) lay.checked ? g.addTo(LMAP) : g.remove(); return; }
   const s = e.target.closest('[data-status]');
   if (s) save({ kind: 'status', ref: s.dataset.status, milestone: s.dataset.ms, title: 'סטטוס: ' + s.value, status: s.value, author: askName() });
 });
@@ -331,6 +423,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ev')) { e.preventDefault(); e.target.closest('.ev').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, fd = new FormData(f);
+  if (f.classList.contains('map-f')) { save({ kind: 'note', ref: f.dataset.ref, milestone: 'm2', party: fd.get('party'), title: fd.get('title'), author: askName() }); return; }
   if (f.classList.contains('note-f')) { save({ kind: fd.get('kind'), milestone: f.dataset.ms, party: fd.get('party'), title: fd.get('title'), author: askName() }); return; }
   if (f.id === 'upf') {
     const file = fd.get('file'); let url = fd.get('url') || '';
