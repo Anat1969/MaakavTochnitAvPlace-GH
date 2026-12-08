@@ -166,3 +166,22 @@ a.src:hover{color:var(--sea)}
   .tl{min-width:860px}.pay-seg span{display:none}.page{padding:20px 14px 40px}.principles{columns:1}
 }
 @media (prefers-reduced-motion:reduce){.ring,.cv-gate,.ripple{animation:none;stroke-dashoffset:0;opacity:1}}
+/* המפה */
+.map-grid{display:grid;grid-template-columns:1.618fr 1fr;gap:22px;align-items:start}
+.map-wrap{position:relative;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.lmap{height:min(72vh,680px);width:100%;background:#e8e4da}
+.map-tog{position:absolute;top:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.94);padding:8px 10px;box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:13px}
+.map-tog label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.map-side{display:flex;flex-direction:column;gap:14px}
+.map-side .card{margin:0}
+.stats.three{grid-template-columns:repeat(3,1fr)}
+.m-legend{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:13px}
+.m-legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:8px;vertical-align:middle}
+.m-legend i.gap{background:#fff!important;border:2px dashed #C0392B}
+.m-legend i.line{border-radius:0;height:0;width:22px;border-top:4px solid}
+.m-legend i.line.dash{border-top-style:dashed;border-top-width:3px}
+.m-ins{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px;font-size:14px}
+.m-ins li{border-inline-start:4px solid var(--c);padding-inline-start:8px}
+.map-f{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.map-f input{flex:1;min-width:140px}
+.leaflet-container{font-family:inherit}
+@media (max-width:900px){.map-grid{grid-template-columns:1fr}.lmap{height:60vh}}
